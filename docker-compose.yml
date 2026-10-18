@@ -1,0 +1,63 @@
+# Local development dependencies.
+#   docker compose up -d             → MongoDB (single-node replica set) + Mailpit
+#   docker compose --profile app up  → also builds and runs the API
+# The web app (stayledger-web) joins the `stayledger` network to reach the API as http://api:3000.
+name: stayledger-api
+
+services:
+  mongo:
+    image: mongo:8.2
+    command: ['--replSet', 'rs0', '--bind_ip_all', '--port', '27017']
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      # Initiates the replica set on first start, then reports healthy once it is primary.
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] }).ok }"
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 10s
+
+  mailpit:
+    image: axllent/mailpit:v1.31
+    ports:
+      - '1025:1025' # SMTP
+      - '8025:8025' # web inbox
+
+  api:
+    profiles: ['app']
+    build: .
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      MONGODB_URI: mongodb://mongo:27017/stayledger?replicaSet=rs0&directConnection=true
+      # The browser reaches the API through the web container (stayledger-web) on port 8080.
+      APP_URL: http://localhost:8080
+      PUBLIC_API_URL: http://localhost:8080
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?set DATA_ENCRYPTION_KEY (openssl rand -base64 32)}
+      DATA_HMAC_KEY: ${DATA_HMAC_KEY:?set DATA_HMAC_KEY (openssl rand -base64 32)}
+      MAIL_TRANSPORT: smtp
+      SMTP_URL: smtp://mailpit:1025
+      # Cookies stay Secure: browsers treat http://localhost as a secure context.
+      TRUST_PROXY_HOPS: 1
+    # Production mode does not auto-create indexes; apply them before starting.
+    command: ['sh', '-c', 'node dist/scripts/sync-indexes.js && node dist/main.js']
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+networks:
+  default:
+    name: stayledger
+
+volumes:
+  mongo-data:

@@ -1,0 +1,6 @@
+# Normalise text files to LF in the repository and the working tree.
+* text=auto eol=lf
+
+# iCalendar files are stored byte for byte, without line-ending conversion, so
+# fixtures keep exactly the line endings they were captured with. Later lines win.
+*.ics -text

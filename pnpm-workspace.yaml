@@ -1,0 +1,19 @@
+# The app is the root package; contracts/ is a local package (@stayledger/contracts).
+packages:
+  - contracts
+
+# Single source of truth for versions shared by the app and contracts.
+catalog:
+  typescript: 6.0.3
+  prettier: ^3.9.10
+  vitest: ^5.0.5
+  '@vitest/coverage-v8': ^5.0.5
+  rxjs: ^7.8.2
+  '@types/node': ^24.0.0
+
+# pnpm 11+ refuses unapproved install scripts. Approve only what is needed.
+allowBuilds:
+  esbuild: true
+  '@parcel/watcher': true
+  mongodb-memory-server: true
+  '@scarf/scarf': false
